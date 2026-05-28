@@ -1,0 +1,68 @@
+##############################
+# Tanusítvány készítés
+
+### PRIVÁT KULCS GENERÁLÁS
+# Privát kulcs generálás (ECC384):
+openssl ecparam -name secp384r1 -genkey -noout -out demoCA/subdomain.key
+
+# Privát kulcs generálás (ECC256):
+openssl ecparam -name prime256v1 -genkey -noout -out demoCA/subdomain.key
+
+# Ha RSA 2048 Privát kulcs kell, a generálása :
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out demoCA/subdomain.key
+
+### tanúsítvány request generálás
+openssl req -new -key demoCA/subdomain.key -out demoCA/subdomain.csr -config demoCA/subdomain.cnf
+
+#### Ha saját CA van akkor így kell alárni, ha más a CA, akkor át kell adni a csr-t.
+openssl ca -batch -config demoCA/openssl.cnf \
+  -in demoCA/subdomain.csr \
+  -out demoCA/subdomain.crt \
+  -extensions v3_req
+
+### Az aláírt tanúsítvány és a privát kulcs összevonása pfx-be
+  openssl pkcs12 -export \
+  -out demoCA/subdomain.pfx \
+  -inkey demoCA/subdomain.key  \
+  -in demoCA/subdomain.crt \
+  -certfile demoCA/ca.crt
+
+
+##############################
+# Ellenőrzés:
+
+# csr megtekintése
+openssl req -in demoCA/subdomain.csr -noout -text
+
+# aláírt tanusítvány megtekintése 
+openssl x509 -in demoCA/subdomain.crt -noout -text
+
+# pfx tanusítvány megtekintése
+openssl pkcs12 -in demoCA/subdomain.pfx -info -noout
+
+
+#############################
+vi demoCA/subdomain.cnf
+# subdomain.cnf file tartalma - start
+[ req ]
+prompt             = no
+default_md         = sha256
+req_extensions     = req_ext
+distinguished_name = dn
+
+[ dn ]
+C  = HU
+ST = Pest
+L  = Budapest
+O  = HOMELAB
+CN = subdomain.homelab.local
+
+[ req_ext ]
+subjectAltName = @alt_names
+keyUsage = digitalSignature, keyEncipherment
+extendedKeyUsage = serverAuth
+
+[ alt_names ]
+DNS.1 = subdomain.homelab.local
+IP.1  = 192.168.1.1
+# subdomain.cnf file tartalma - stop
